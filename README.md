@@ -69,6 +69,18 @@ bin\Win32\Debug\贪吃蛇.exe
 
 > 工程已内置一份 `bin\x64\Release\贪吃蛇.exe`，可直接双击运行。
 
+### 发布版本
+
+GitHub Actions 工作流（`.github/workflows/build.yml`）支持两种发版方式：
+
+- **推送 tag**：
+  ```bat
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+- **手动运行**：GitHub → Actions → **Build & Release** → **Run workflow**，在 `version` 里填写版本号（如 `v1.0.0`）。运行完成后会自动创建同名 tag 和 Release，产物命名为
+  `GreedySnake-v1.0.0-x64.exe` / `GreedySnake-v1.0.0-Win32.exe`。
+
 ---
 
 ## 四、玩法

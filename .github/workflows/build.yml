@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: '要发布的版本号，例如 v1.0.0（会创建同名 tag 和 Release）'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -59,7 +64,7 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: windows-2022
     steps:
@@ -68,12 +73,35 @@ jobs:
         with:
           path: dist
 
-      - name: Show files
+      - name: Resolve version
+        id: ver
         shell: pwsh
-        run: Get-ChildItem -Recurse dist | Select-Object FullName, Length
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $v = $env:INPUT_VERSION
+          if ([string]::IsNullOrWhiteSpace($v)) { $v = $env:REF_NAME }
+          $v = $v.Trim()
+          if ($v -notmatch '^v') { $v = "v$v" }
+          if ($v -notmatch '^v[0-9A-Za-z][0-9A-Za-z._-]*$') { throw "Invalid version: $v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Release version: $v"
+
+      - name: Prepare release assets
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item "dist/GreedySnake-x64/GreedySnake-x64.exe" "release/GreedySnake-$env:VERSION-x64.exe"
+          Copy-Item "dist/GreedySnake-Win32/GreedySnake-Win32.exe" "release/GreedySnake-$env:VERSION-Win32.exe"
+          Get-ChildItem release | Select-Object Name, Length
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*/*.exe
+          tag_name: ${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: release/*.exe
           generate_release_notes: true
