@@ -1,7 +1,8 @@
 ﻿# 贪吃蛇（GreedySnake）— Visual Studio 2026 修复版
 
-原项目：<https://github.com/kongxia114/GreedySnake_Fix_version>
-（仓库本身只有 README，完整源码在 Releases 的 `default.zip` / `10.zip` 里，本工程取自最新的 Release 2）
+原项目：<https://github.com/silence1772/GreedySnake>
+修复版仓库：<https://github.com/kongxia114/GreedySnake_Fix_version>
+（该仓库本身只有 README，完整源码在 Releases 的 `default.zip` / `10.zip` 里，本工程取自最新的 Release 2）
 
 本工程已按 **Windows 11 + Visual Studio 2026** 环境修复，可直接打开、编译、运行。
 

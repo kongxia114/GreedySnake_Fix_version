@@ -1,0 +1,79 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x64
+            slnPlatform: x64
+            outDir: x64
+          - platform: Win32
+            slnPlatform: x86
+            outDir: Win32
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      # 工程本身是 VS2026 的 v145 工具集；GitHub 托管 runner 上是 VS2022，
+      # 这里显式覆盖为 v143（代码只用 C++17 标准库和 Win32 API，两个工具集都能编译）。
+      - name: Build
+        shell: pwsh
+        run: |
+          $sln = Get-ChildItem -Path . -Filter *.sln | Select-Object -First 1
+          if (-not $sln) { throw "No solution file found" }
+          msbuild $sln.FullName /p:Configuration=Release /p:Platform=${{ matrix.slnPlatform }} /p:PlatformToolset=v143 /m /nologo /v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Collect binary
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "bin/${{ matrix.outDir }}/Release/*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw "Build output not found under bin/${{ matrix.outDir }}/Release" }
+          Copy-Item $exe.FullName "GreedySnake-${{ matrix.platform }}.exe"
+          Get-Item "GreedySnake-${{ matrix.platform }}.exe" | Select-Object Name, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GreedySnake-${{ matrix.platform }}
+          path: GreedySnake-${{ matrix.platform }}.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Show files
+        shell: pwsh
+        run: Get-ChildItem -Recurse dist | Select-Object FullName, Length
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*/*.exe
+          generate_release_notes: true
